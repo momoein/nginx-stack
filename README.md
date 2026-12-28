@@ -40,6 +40,28 @@ Use `/opt/nginx-stack` in the examples below. If installing elsewhere, update
 cron and logrotate paths. Scripts locate the stack relative to themselves and
 can be invoked from any working directory.
 
+For a new host, install or update the stack with the bootstrap script. It uses
+HTTPS by default, creates `.env` only when it does not exist, preserves local
+certificate and site state, and refuses to pull over uncommitted repository
+changes:
+
+```bash
+curl --fail --silent --show-error --location \
+  https://raw.githubusercontent.com/momoein/nginx-stack/master/install.sh \
+  | sudo sh
+```
+
+Set `INSTALL_DIR`, `BRANCH`, or `REPO_URL` through `sudo env` to customize the
+installation. Re-running the command fast-forwards an existing clean checkout,
+refreshes images, starts the stack, and reloads Nginx without overwriting
+`.env`:
+
+```bash
+curl --fail --silent --show-error --location \
+  https://raw.githubusercontent.com/momoein/nginx-stack/master/install.sh \
+  | sudo env INSTALL_DIR=/srv/nginx-stack sh
+```
+
 ```bash
 cd /opt/nginx-stack
 cp .env.example .env
