@@ -36,8 +36,15 @@ for lineage in "$live_dir"/*; do
     if ! openssl x509 -in "$certificate" -noout >/dev/null 2>&1; then
         printf 'ERROR: Missing, unreadable, or invalid certificate: %s\n' "$certificate" >&2
         status=1
-    elif ! openssl x509 -in "$certificate" -noout -checkend 1209600 >/dev/null 2>&1; then
-        printf 'ERROR: Certificate is expired or expires within 14 days: %s\n' "$certificate" >&2
+        continue
+    fi
+    names=$(openssl x509 -in "$certificate" -noout -ext subjectAltName 2>/dev/null || :)
+    case "$names" in
+        *'IP Address:'*) days=2 ;;
+        *) days=14 ;;
+    esac
+    if ! openssl x509 -in "$certificate" -noout -checkend "$((days * 86400))" >/dev/null 2>&1; then
+        printf 'ERROR: Certificate is expired or expires within %s days: %s\n' "$days" "$certificate" >&2
         openssl x509 -in "$certificate" -noout -enddate >&2
         status=1
     fi

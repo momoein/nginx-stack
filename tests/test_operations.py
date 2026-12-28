@@ -98,14 +98,14 @@ esac
         self.assertEqual(result.returncode, 3)
         self.assertEqual(len(self.docker_commands()), 1)
 
-    def make_certificate(self, name, days):
+    def make_certificate(self, name, days, *options):
         lineage = self.storage / "live" / name
         lineage.mkdir(parents=True)
         subprocess.run(
             ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
              "-keyout", str(self.root / (name + ".key")),
              "-out", str(lineage / "fullchain.pem"),
-             "-days", str(days), "-subj", "/CN=" + name],
+             "-days", str(days), "-subj", "/CN=" + name, *options],
             capture_output=True,
             check=True,
         )
@@ -145,6 +145,15 @@ esac
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr, "")
         self.assertEqual(result.stdout, "")
+
+    def test_ip_certificate_uses_shorter_warning_window(self):
+        self.make_certificate("healthy", 6, "-addext", "subjectAltName=IP:192.0.2.10")
+        result = self.run_script("check-certificates.sh")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.make_certificate("expiring", 1, "-addext", "subjectAltName=IP:192.0.2.11")
+        result = self.run_script("check-certificates.sh")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("expires within 2 days", result.stderr)
 
     def test_expiring_certificate_is_reported(self):
         self.make_certificate("expiring.example", 1)

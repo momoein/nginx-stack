@@ -150,6 +150,50 @@ Certbot saves its renewal settings under `letsencrypt/conf`. No manual issuance
 command is needed again for ordinary renewal. Avoid running multiple issuance
 or renewal commands simultaneously; Certbot locks its shared storage.
 
+### IP address certificates
+
+Let's Encrypt IP certificates require a publicly routable IP address and can be
+validated only with HTTP-01 or TLS-ALPN-01. They use the `shortlived` profile
+and expire after about 160 hours, so keep the twice-daily renewal schedule
+below enabled. DNS-01 and wildcard certificates are not available for an IP
+identifier.
+
+Certbot 5.8.0 is pinned in `.env.example`, which supports the IP identifier
+with the webroot plugin. First install `templates/ip-http.conf.example` as a
+temporary site configuration, replacing `192.0.2.10` with the public IP:
+
+```bash
+cp templates/ip-http.conf.example nginx/conf.d/ip.conf
+./scripts/reload.sh
+mkdir -p letsencrypt/www/.well-known/acme-challenge
+printf 'acme-path-ok\n' > letsencrypt/www/.well-known/acme-challenge/probe
+curl --fail http://YOUR_PUBLIC_IP/.well-known/acme-challenge/probe
+rm letsencrypt/www/.well-known/acme-challenge/probe
+```
+
+Issue the certificate with `--ip-address`, not `-d`:
+
+```bash
+docker compose run --rm --no-deps certbot certonly \
+  --non-interactive \
+  --preferred-profile shortlived \
+  --webroot -w /var/www/certbot \
+  --cert-name YOUR_PUBLIC_IP \
+  --email admin@example.com \
+  --agree-tos \
+  --ip-address YOUR_PUBLIC_IP
+```
+
+After issuance, remove the temporary `nginx/conf.d/ip.conf` and replace
+`nginx/conf.d/00-default.conf` with the contents of
+`templates/ip-https.conf.example`, replacing `192.0.2.10` and `18081` as
+needed. This makes the IP certificate the default TLS virtual host, which is
+necessary because clients connecting to an IP often omit an IP literal in SNI.
+The template proxies the IP site to the same backend as the example HTTPS
+template; change that upstream if the IP should serve a separate website.
+Keep the domain-specific HTTPS site files alongside it. The certificate is
+stored at `letsencrypt/conf/live/YOUR_PUBLIC_IP/`.
+
 #### Alternative: manual DNS TXT challenge
 
 Use this instead of the webroot command above when you want to verify ownership
@@ -282,9 +326,11 @@ Use only this renewal scheduler. Certbot is a one-off container, so use `run`,
 not `exec`, for Certbot commands. `flock` prevents overlapping scheduled checks.
 
 Certificate checks use the host's OpenSSL and flag missing/invalid certificates
-within existing lineages and certificates expired or expiring within 14 days.
-Healthy certificates produce no output. Empty storage produces a notice, since
-that is normal only before onboarding. Run this script as root so private
+within existing lineages. Domain certificates are flagged when expired or
+expiring within 14 days; IP certificates use a two-day warning window because
+their short-lived profile lasts about 160 hours. Healthy certificates produce
+no output. Empty storage produces a notice, since that is normal only before
+onboarding. Run this script as root so private
 certificate directory permissions do not hide lineages. It checks stored files;
 also configure your existing external monitoring to check each public HTTPS
 endpoint, which catches DNS, serving, and reload problems.

@@ -1,0 +1,11 @@
+server {
+    listen 80;
+    listen [::]:80;
+    server_name 192.0.2.10;
+
+    include /etc/nginx/snippets/acme.conf;
+
+    location / {
+        return 404;
+    }
+}
