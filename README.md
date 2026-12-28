@@ -294,7 +294,9 @@ server {
 ```
 
 TLS 1.2/1.3 are set in `nginx/nginx.conf`. Shared proxy headers support normal
-HTTP and WebSockets. Configure your application's trusted-proxy setting for the
+HTTP and WebSockets. Proxied locations accept request bodies up to `100m`; tune
+`client_max_body_size` in `nginx/snippets/proxy.conf` if an application needs a
+different limit. Configure your application's trusted-proxy setting for the
 Nginx connection; do not blindly trust arbitrary client forwarding headers.
 Upload limits, timeouts, and streaming/SSE buffering belong in the individual
 site configuration when needed. No HSTS policy is enabled automatically.
